@@ -1,0 +1,21 @@
+{
+  "name": "cf-slide",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "npm run build:vendor",
+    "build:vendor": "node scripts/copy-pdfjs.mjs",
+    "check": "node --check src/worker.js && node --check src/durable.js",
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev",
+    "postinstall": "npm run build:vendor"
+  },
+  "dependencies": {
+    "pdfjs-dist": "^5.0.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
+

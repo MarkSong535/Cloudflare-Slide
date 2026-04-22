@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CF Slide Admin</title>
+    <link rel="stylesheet" href="/admin/style.css" />
+  </head>
+  <body data-role="admin">
+    <div class="shell">
+      <header class="toolbar">
+        <div class="brand">
+          <p class="eyebrow">Cloudflare Slide Sync</p>
+          <h1>Presenter Console</h1>
+        </div>
+
+        <div class="toolbar-actions">
+          <label class="upload-button" for="file-input">Upload PDF</label>
+          <input id="file-input" type="file" accept="application/pdf" />
+          <button id="end-session-button" class="danger-button" type="button">
+            End Sharing
+          </button>
+          <button id="timer-toggle-button" class="ghost-button" type="button">
+            Start
+          </button>
+          <button id="timer-reset-button" class="ghost-button" type="button">
+            Reset
+          </button>
+        </div>
+      </header>
+
+      <section class="status-bar">
+        <div>
+          <span class="status-label">Status</span>
+          <strong id="connection-status">Connecting</strong>
+        </div>
+        <div>
+          <span class="status-label">Slide</span>
+          <strong id="slide-label">No deck loaded</strong>
+        </div>
+        <div>
+          <span class="status-label">Current Time</span>
+          <strong id="clock-label">--:--:--</strong>
+        </div>
+        <div class="timer-card">
+          <span class="status-label">Timer</span>
+          <strong id="timer-label">00:00:00</strong>
+        </div>
+      </section>
+
+      <section class="access-panel">
+        <div class="access-input-group">
+          <span class="status-label">Viewer Access Code</span>
+          <input
+            id="access-code-input"
+            class="code-input"
+            type="text"
+            inputmode="text"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="Set a viewer code"
+          />
+        </div>
+
+        <div class="access-actions">
+          <button id="save-code-button" class="ghost-button" type="button">
+            Set Code
+          </button>
+          <button id="generate-code-button" class="ghost-button" type="button">
+            Random Code
+          </button>
+        </div>
+
+        <div class="access-link-group">
+          <span class="status-label">Viewer Link</span>
+          <a id="viewer-link" class="viewer-link" href="/" target="_blank" rel="noreferrer">
+            /
+          </a>
+        </div>
+      </section>
+
+      <main class="stage-shell">
+        <div id="empty-state" class="empty-state">
+          <p class="empty-title">Upload a PDF to start presenting.</p>
+          <p class="empty-copy">
+            Everyone connected to the viewer page will snap to the current
+            slide in real time.
+          </p>
+        </div>
+
+        <div id="stage" class="stage" hidden>
+          <canvas id="slide-canvas"></canvas>
+        </div>
+      </main>
+    </div>
+
+    <script type="module" src="/admin/app.js"></script>
+  </body>
+</html>

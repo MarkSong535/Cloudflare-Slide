@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CF Slide Viewer</title>
+    <link rel="stylesheet" href="/viewer/style.css" />
+  </head>
+  <body data-role="viewer" class="viewer-body">
+    <main class="stage-shell stage-shell-viewer">
+      <div id="stage" class="stage">
+        <canvas id="slide-canvas"></canvas>
+      </div>
+
+      <div id="viewer-notice" class="viewer-notice" hidden>
+        <div class="viewer-notice-card">
+          <p id="viewer-notice-title" class="viewer-notice-title">
+            Waiting for the presenter
+          </p>
+          <p id="viewer-notice-copy" class="viewer-notice-copy">
+            The presentation will appear here as soon as the presenter starts
+            sharing.
+          </p>
+        </div>
+      </div>
+    </main>
+
+    <button
+      id="fullscreen-button"
+      class="fullscreen-fab"
+      type="button"
+      aria-label="Toggle fullscreen"
+      title="Fullscreen"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path
+          d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"
+          fill="none"
+          stroke="currentColor"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+        />
+      </svg>
+    </button>
+
+    <script type="module" src="/viewer/app.js"></script>
+  </body>
+</html>
