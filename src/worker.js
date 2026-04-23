@@ -1,10 +1,25 @@
 import { SlideRoom } from "./durable.js";
+import QRCode from "qrcode";
 
 export { SlideRoom };
 
 const SESSION_NAME = "global";
 const ADMIN_PREFIX = "/admin";
 const VIEWER_PREFIX = "/viewer";
+const CONTROL_PREFIX = "/control";
+
+function sanitizeAccessCode(value) {
+  if (typeof value !== "string") {
+    return "";
+  }
+
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, "-")
+    .replace(/[^a-z0-9_-]/g, "")
+    .slice(0, 64);
+}
 
 function createRoomStub(env) {
   const id = env.ROOM.idFromName(SESSION_NAME);
@@ -51,9 +66,9 @@ function extractAccessCode(url) {
   return url.searchParams.get("code") ?? "";
 }
 
-async function verifyViewerCode(request, env, code) {
+async function verifyAccessCode(request, env, code, statePathname) {
   const url = new URL(request.url);
-  url.pathname = "/viewer/state";
+  url.pathname = statePathname;
   url.search = "";
 
   if (code) {
@@ -87,6 +102,7 @@ async function handleUpload(request, env) {
   }
 
   const key = `${SESSION_NAME}/${Date.now()}-${crypto.randomUUID()}.pdf`;
+  const uploadedAt = Date.now();
 
   await env.SLIDES.put(key, file.stream(), {
     httpMetadata: {
@@ -96,7 +112,36 @@ async function handleUpload(request, env) {
     },
   });
 
-  return Response.json({ key });
+  return Response.json({
+    fileName: file.name,
+    key,
+    uploadedAt,
+  });
+}
+
+async function handleControllerQr(request, url) {
+  const code = sanitizeAccessCode(url.searchParams.get("code") ?? "");
+  if (!code) {
+    return new Response("Missing code", { status: 400 });
+  }
+
+  const controllerUrl = new URL("/control", request.url);
+  controllerUrl.search = `?${encodeURIComponent(code)}`;
+
+  const svg = await QRCode.toString(controllerUrl.toString(), {
+    errorCorrectionLevel: "M",
+    margin: 1,
+    type: "svg",
+    width: 256,
+  });
+
+  return new Response(svg, {
+    headers: {
+      "Cache-Control": "no-store",
+      "Content-Type": "image/svg+xml; charset=utf-8",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
 }
 
 async function handlePdfByKey(request, env, key) {
@@ -126,10 +171,11 @@ async function handleAdminPdf(request, env, url) {
 }
 
 async function handleViewerPdf(request, env, url) {
-  const isAuthorized = await verifyViewerCode(
+  const isAuthorized = await verifyAccessCode(
     request,
     env,
     extractAccessCode(url),
+    "/viewer/state",
   );
 
   if (!isAuthorized) {
@@ -152,11 +198,21 @@ export default {
       return env.ASSETS.fetch(rewriteAssetRequest(request, "/admin.html"));
     }
 
+    if (url.pathname === "/admin/control-qr.svg") {
+      return handleControllerQr(request, url);
+    }
+
+    if (url.pathname === "/control") {
+      return env.ASSETS.fetch(rewriteAssetRequest(request, "/control.html"));
+    }
+
     if (
       url.pathname === "/admin/ws" ||
       url.pathname === "/viewer/ws" ||
+      url.pathname === "/control/ws" ||
       url.pathname === "/admin/state" ||
-      url.pathname === "/viewer/state"
+      url.pathname === "/viewer/state" ||
+      url.pathname === "/control/state"
     ) {
       return routeToRoom(request, env);
     }
@@ -197,6 +253,16 @@ export default {
       url.pathname.startsWith("/viewer/vendor/")
     ) {
       const assetRequest = rewriteScopedAssetRequest(request, VIEWER_PREFIX, url.pathname);
+      return assetRequest
+        ? env.ASSETS.fetch(assetRequest)
+        : new Response("Not found", { status: 404 });
+    }
+
+    if (
+      url.pathname === "/control/control.js" ||
+      url.pathname === "/control/style.css"
+    ) {
+      const assetRequest = rewriteScopedAssetRequest(request, CONTROL_PREFIX, url.pathname);
       return assetRequest
         ? env.ASSETS.fetch(assetRequest)
         : new Response("Not found", { status: 404 });

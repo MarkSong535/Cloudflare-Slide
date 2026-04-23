@@ -33,6 +33,11 @@ const elements = {
   accessCodeInput: document.getElementById("access-code-input"),
   clockLabel: document.getElementById("clock-label"),
   connectionStatus: document.getElementById("connection-status"),
+  controllerLink: document.getElementById("controller-link"),
+  controllerQrCloseButton: document.getElementById("controller-qr-close-button"),
+  controllerQrImage: document.getElementById("controller-qr-image"),
+  controllerQrLink: document.getElementById("controller-qr-link"),
+  controllerQrModal: document.getElementById("controller-qr-modal"),
   endSessionButton: document.getElementById("end-session-button"),
   emptyState: document.getElementById("empty-state"),
   fileInput: document.getElementById("file-input"),
@@ -153,7 +158,27 @@ function bindUi() {
     resetTimer();
   });
 
+  elements.controllerLink?.addEventListener("click", (event) => {
+    event.preventDefault();
+    openControllerQrModal();
+  });
+
+  elements.controllerQrCloseButton?.addEventListener("click", () => {
+    closeControllerQrModal();
+  });
+
+  elements.controllerQrModal?.addEventListener("click", (event) => {
+    if (event.target === elements.controllerQrModal) {
+      closeControllerQrModal();
+    }
+  });
+
   document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      closeControllerQrModal();
+      return;
+    }
+
     if (
       event.target instanceof HTMLElement &&
       ["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName)
@@ -283,6 +308,7 @@ async function applyState(payload) {
   const accessCodeChanged = nextAccessCode !== state.accessCode;
   state.accessCode = nextAccessCode;
   syncAccessCodeUi();
+  applyTimerState(payload);
 
   const nextPdfKey = typeof payload.pdfKey === "string" ? payload.pdfKey : null;
   const nextPageCount =
@@ -292,7 +318,10 @@ async function applyState(payload) {
   const nextSlide =
     Number.isFinite(payload.slide) && payload.slide >= 0 ? payload.slide : 0;
 
-  if (nextPdfKey && (nextPdfKey !== state.pdfKey || accessCodeChanged)) {
+  if (
+    nextPdfKey &&
+    (nextPdfKey !== state.pdfKey || (role === "viewer" && accessCodeChanged))
+  ) {
     await loadPdf(nextPdfKey, nextPageCount);
   } else if (!nextPdfKey) {
     await resetDeck();
@@ -502,9 +531,11 @@ async function uploadPdf(event) {
     const payload = await response.json();
 
     sendMessage({
+      fileName: payload.fileName || file.name,
       type: "SET_PDF",
       pageCount,
       pdfKey: payload.key,
+      uploadedAt: payload.uploadedAt || Date.now(),
     });
     updateConnectionStatus("Live");
   } catch {
@@ -598,6 +629,51 @@ function syncAccessCodeUi() {
     elements.viewerLink.href = link;
     elements.viewerLink.textContent = link;
   }
+
+  if (elements.controllerLink) {
+    const origin = window.location.origin.replace(/\/$/, "");
+    const encodedCode = state.accessCode ? encodeURIComponent(state.accessCode) : "";
+    const link = encodedCode ? `${origin}/control?${encodedCode}` : `${origin}/control`;
+
+    elements.controllerLink.href = link;
+    elements.controllerLink.textContent = link;
+  }
+
+  if (elements.controllerQrLink && elements.controllerQrImage) {
+    const qrUrl = new URL("/admin/control-qr.svg", window.location.origin);
+
+    if (state.accessCode) {
+      qrUrl.searchParams.set("code", state.accessCode);
+      elements.controllerQrImage.src = qrUrl.toString();
+      elements.controllerQrImage.hidden = false;
+      elements.controllerLink?.removeAttribute("aria-disabled");
+    } else {
+      elements.controllerQrImage.removeAttribute("src");
+      elements.controllerQrImage.hidden = true;
+      elements.controllerLink?.setAttribute("aria-disabled", "true");
+      closeControllerQrModal();
+    }
+
+    elements.controllerQrLink.href = elements.controllerLink?.href || "/control";
+  }
+}
+
+function openControllerQrModal() {
+  if (role !== "admin" || !elements.controllerQrModal || !state.accessCode) {
+    return;
+  }
+
+  elements.controllerQrModal.hidden = false;
+  document.body.classList.add("modal-open");
+}
+
+function closeControllerQrModal() {
+  if (!elements.controllerQrModal || elements.controllerQrModal.hidden) {
+    return;
+  }
+
+  elements.controllerQrModal.hidden = true;
+  document.body.classList.remove("modal-open");
 }
 
 function getPdfUrl(pdfKey) {
@@ -627,7 +703,7 @@ function applyViewerAccessCode(url, code) {
 }
 
 function startClock() {
-  if (role !== "admin" || !elements.clockLabel) {
+  if (!elements.clockLabel) {
     return;
   }
 
@@ -650,27 +726,7 @@ function toggleTimer() {
     return;
   }
 
-  if (state.timerRunning) {
-    state.timerElapsedMs += Date.now() - state.timerStartedAtMs;
-    state.timerRunning = false;
-    state.timerStartedAtMs = 0;
-
-    if (state.timerTickHandle) {
-      window.clearInterval(state.timerTickHandle);
-      state.timerTickHandle = null;
-    }
-
-    updateTimerUi();
-    return;
-  }
-
-  state.timerRunning = true;
-  state.timerStartedAtMs = Date.now();
-  updateTimerUi();
-
-  state.timerTickHandle = window.setInterval(() => {
-    updateTimerUi();
-  }, 1000);
+  sendMessage({ type: "TOGGLE_TIMER" });
 }
 
 function resetTimer() {
@@ -678,25 +734,18 @@ function resetTimer() {
     return;
   }
 
-  if (state.timerTickHandle) {
-    window.clearInterval(state.timerTickHandle);
-    state.timerTickHandle = null;
-  }
-
-  state.timerElapsedMs = 0;
-  state.timerRunning = false;
-  state.timerStartedAtMs = 0;
-  updateTimerUi();
+  sendMessage({ type: "RESET_TIMER" });
 }
 
 function updateTimerUi() {
-  if (!elements.timerLabel || !elements.timerToggleButton) {
-    return;
+  if (elements.timerLabel) {
+    const elapsedMs = getTimerElapsedMs();
+    elements.timerLabel.textContent = formatDuration(elapsedMs);
   }
 
-  const elapsedMs = getTimerElapsedMs();
-  elements.timerLabel.textContent = formatDuration(elapsedMs);
-  elements.timerToggleButton.textContent = state.timerRunning ? "Pause" : "Start";
+  if (elements.timerToggleButton) {
+    elements.timerToggleButton.textContent = state.timerRunning ? "Pause" : "Start";
+  }
 }
 
 function getTimerElapsedMs() {
@@ -705,6 +754,47 @@ function getTimerElapsedMs() {
   }
 
   return state.timerElapsedMs + (Date.now() - state.timerStartedAtMs);
+}
+
+function applyTimerState(payload) {
+  const hasTimerState =
+    Number.isFinite(payload.timerElapsedMs) ||
+    typeof payload.timerRunning === "boolean" ||
+    Number.isFinite(payload.timerStartedAtMs);
+
+  if (!hasTimerState) {
+    return;
+  }
+
+  state.timerElapsedMs =
+    Number.isFinite(payload.timerElapsedMs) && payload.timerElapsedMs >= 0
+      ? payload.timerElapsedMs
+      : 0;
+  state.timerRunning = Boolean(payload.timerRunning);
+  state.timerStartedAtMs =
+    state.timerRunning &&
+    Number.isFinite(payload.timerStartedAtMs) &&
+    payload.timerStartedAtMs > 0
+      ? payload.timerStartedAtMs
+      : 0;
+
+  syncTimerTicker();
+  updateTimerUi();
+}
+
+function syncTimerTicker() {
+  if (state.timerTickHandle) {
+    window.clearInterval(state.timerTickHandle);
+    state.timerTickHandle = null;
+  }
+
+  if (!state.timerRunning) {
+    return;
+  }
+
+  state.timerTickHandle = window.setInterval(() => {
+    updateTimerUi();
+  }, 1000);
 }
 
 function formatDuration(durationMs) {

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Slide Control</title>
+    <link rel="stylesheet" href="/control/style.css" />
+  </head>
+  <body data-role="controller" class="controller-body">
+    <div class="controller-shell">
+      <!-- <header class="controller-header">
+        <div class="brand">
+          <p class="eyebrow">Slide Share</p>
+          <h1>Remote Control</h1>
+        </div> -->
+
+        <div class="controller-connection">
+          <span class="status-label">Status</span>
+          <strong id="connection-status">Connecting</strong>
+        </div>
+      </header>
+
+      <section class="controller-grid">
+        <article class="controller-card">
+          <span class="status-label">Current Time</span>
+          <strong id="clock-label">--:--:--</strong>
+        </article>
+
+        <article class="controller-card">
+          <span class="status-label">Timer</span>
+          <strong id="timer-label">00:00:00</strong>
+        </article>
+
+        <article class="controller-card controller-card-wide">
+          <span class="status-label">Live Deck</span>
+          <strong id="deck-label">Waiting for presenter</strong>
+          <span id="slide-label" class="controller-card-subtle">No deck loaded</span>
+        </article>
+      </section>
+
+      <section id="controller-message" class="controller-message" hidden>
+        <p id="controller-message-title" class="controller-message-title">
+          Waiting for the presenter
+        </p>
+        <p id="controller-message-copy" class="controller-message-copy">
+          The presentation will appear here as soon as a deck is active.
+        </p>
+      </section>
+
+      <section class="controller-nav">
+        <button id="prev-slide-button" class="controller-nav-button" type="button">
+          Previous Slide
+        </button>
+        <button id="next-slide-button" class="controller-nav-button" type="button">
+          Next Slide
+        </button>
+      </section>
+
+      <section class="controller-nav">
+        <button id="timer-toggle-button" class="controller-nav-button" type="button">
+          Start
+        </button>
+        <button id="timer-reset-button" class="controller-nav-button" type="button">
+          Reset Timer
+        </button>
+      </section>
+    </div>
+
+    <script type="module" src="/control/control.js"></script>
+  </body>
+</html>

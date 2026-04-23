@@ -12,10 +12,10 @@
     "postinstall": "npm run build:vendor"
   },
   "dependencies": {
-    "pdfjs-dist": "^5.0.0"
+    "pdfjs-dist": "^5.0.0",
+    "qrcode": "^1.5.4"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"
   }
 }
-
